@@ -9,6 +9,9 @@ import { formatDate } from "@/lib/network/utils";
 export default async function FreelancerProfilePage() {
   const user = await requireUser("FREELANCER");
   const profile = user.profile;
+  const showHiTouchCrm = Boolean(
+    process.env.HITOUCH_CRM_URL?.trim() && process.env.HITOUCH_CRM_KEY?.trim(),
+  );
   if (!profile) {
     return <p className="text-ht-muted">No profile on file.</p>;
   }
@@ -77,7 +80,8 @@ export default async function FreelancerProfilePage() {
         tags={tags.map((t) => ({ id: t.id, name: t.name }))}
       />
 
-      <section className="max-w-2xl space-y-5 border-2 border-ht-line bg-ht-panel p-6">
+      {showHiTouchCrm ? (
+        <section className="max-w-2xl space-y-5 border-2 border-ht-line bg-ht-panel p-6">
         <div>
           <p className="ht-label text-ht-gold">HiTouch CRM</p>
           <h2 className="mt-1 text-xl font-semibold text-ht-cream">Vendor status and bookings</h2>
@@ -159,7 +163,8 @@ export default async function FreelancerProfilePage() {
             Your HiTouch CRM details will appear here after your portal profile has synced.
           </p>
         )}
-      </section>
+        </section>
+      ) : null}
 
       <section className="max-w-2xl border-2 border-ht-line bg-ht-panel p-6">
         <h2 className="text-lg font-semibold text-ht-cream">Portfolio</h2>
