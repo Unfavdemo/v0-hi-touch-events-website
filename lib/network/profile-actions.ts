@@ -9,6 +9,7 @@ import { prisma } from "@/lib/network/prisma";
 import { firstZodError, partnerProfileUpdateSchema, profileUpdateSchema } from "@/lib/network/validation";
 import { VENDOR_AGREEMENT_VERSION } from "@/lib/network/vendor-agreement";
 import { requirePartnerOwner } from "@/lib/network/partner-org";
+import { enqueueHiTouchVendorSync } from "@/lib/network/hitouch-crm";
 
 export async function updateFreelancerProfile(
   _prev: ActionState,
@@ -63,31 +64,34 @@ export async function updateFreelancerProfile(
     return { error: "One or more selected skills are invalid." };
   }
 
-  await prisma.profile.update({
-    where: { userId: user.id },
-    data: {
-      name: input.name,
-      phone: input.phone,
-      mailingAddress: input.mailingAddress,
-      bio: input.bio ?? null,
-      companyName:
-        user.profile?.type === "BUSINESS" ? (input.companyName ?? null) : user.profile?.companyName,
-      headshotUrl: user.profile?.type === "INDIVIDUAL" ? portrait : undefined,
-      logoUrl: user.profile?.type === "BUSINESS" ? portrait : undefined,
-      socialLinks: {
-        instagram: input.instagram,
-        facebook: input.facebook,
-        tiktok: input.tiktok,
-        linkedin: input.linkedin,
-        website: input.website,
-        email: input.contactEmail,
+  await prisma.$transaction(async (tx) => {
+    await tx.profile.update({
+      where: { userId: user.id },
+      data: {
+        name: input.name,
+        phone: input.phone,
+        mailingAddress: input.mailingAddress,
+        bio: input.bio ?? null,
+        companyName:
+          user.profile?.type === "BUSINESS" ? (input.companyName ?? null) : user.profile?.companyName,
+        headshotUrl: user.profile?.type === "INDIVIDUAL" ? portrait : undefined,
+        logoUrl: user.profile?.type === "BUSINESS" ? portrait : undefined,
+        socialLinks: {
+          instagram: input.instagram,
+          facebook: input.facebook,
+          tiktok: input.tiktok,
+          linkedin: input.linkedin,
+          website: input.website,
+          email: input.contactEmail,
+        },
+        categoryTags: { set: input.categoryTagIds.map((id) => ({ id })) },
+        defaultRate: input.defaultRate ?? null,
+        travelRadiusMiles: input.travelRadiusMiles ?? null,
+        crewSize: input.crewSize ?? null,
+        equipmentNotes: input.equipmentNotes ?? null,
       },
-      categoryTags: { set: input.categoryTagIds.map((id) => ({ id })) },
-      defaultRate: input.defaultRate ?? null,
-      travelRadiusMiles: input.travelRadiusMiles ?? null,
-      crewSize: input.crewSize ?? null,
-      equipmentNotes: input.equipmentNotes ?? null,
-    },
+    });
+    await enqueueHiTouchVendorSync(user.id, [], tx);
   });
 
   revalidatePath("/", "layout");

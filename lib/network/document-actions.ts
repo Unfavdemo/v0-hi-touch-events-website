@@ -7,6 +7,10 @@ import { getCurrentUser } from "@/lib/network/auth";
 import type { ActionState } from "@/lib/network/auth-actions";
 import { DocumentError, saveUploadedDocument } from "@/lib/network/vendor-docs";
 import { prisma } from "@/lib/network/prisma";
+import {
+  enqueueHiTouchVendorSync,
+  shouldSyncHiTouchDocument,
+} from "@/lib/network/hitouch-crm";
 
 function revalidateDocs(vendorId: string) {
   revalidatePath("/network/freelancer/documents");
@@ -58,44 +62,59 @@ export async function uploadVendorDocument(
         ? "HiTouch COI"
         : customLabel;
 
-  if (kind === "W9" || kind === "COI") {
-    const existing = await prisma.vendorDocument.findFirst({
-      where: { vendorId: user.id, kind },
-    });
-    const expiresRaw = String(formData.get("expiresAt") ?? "").trim();
-    const expiresAt =
-      kind === "COI" && expiresRaw ? new Date(`${expiresRaw}T00:00:00`) : undefined;
-    if (existing) {
-      await prisma.vendorDocument.update({
-        where: { id: existing.id },
-        data: {
-          storedKey,
-          label,
-          ...(expiresAt && !Number.isNaN(expiresAt.getTime()) ? { expiresAt } : {}),
-        },
+  await prisma.$transaction(async (tx) => {
+    let documentId: string;
+    if (kind === "W9" || kind === "COI") {
+      const existing = await tx.vendorDocument.findFirst({
+        where: { vendorId: user.id, kind },
       });
+      const expiresRaw = String(formData.get("expiresAt") ?? "").trim();
+      const expiresAt =
+        kind === "COI" && expiresRaw ? new Date(`${expiresRaw}T00:00:00`) : undefined;
+      if (existing) {
+        const document = await tx.vendorDocument.update({
+          where: { id: existing.id },
+          data: {
+            storedKey,
+            label,
+            ...(expiresAt && !Number.isNaN(expiresAt.getTime()) ? { expiresAt } : {}),
+          },
+        });
+        documentId = document.id;
+      } else {
+        const document = await tx.vendorDocument.create({
+          data: {
+            vendorId: user.id,
+            kind,
+            label,
+            storedKey,
+            ...(expiresAt && !Number.isNaN(expiresAt.getTime()) ? { expiresAt } : {}),
+          },
+        });
+        documentId = document.id;
+      }
+      if (kind === "W9") {
+        await tx.profile.update({
+          where: { userId: user.id },
+          data: { w9Url: storedKey },
+        });
+      }
     } else {
-      await prisma.vendorDocument.create({
+      const document = await tx.vendorDocument.create({
         data: {
           vendorId: user.id,
           kind,
-          label,
+          label: kind === "PORTFOLIO" ? customLabel : label,
           storedKey,
-          ...(expiresAt && !Number.isNaN(expiresAt.getTime()) ? { expiresAt } : {}),
         },
       });
+      documentId = document.id;
     }
-    if (kind === "W9") {
-      await prisma.profile.update({
-        where: { userId: user.id },
-        data: { w9Url: storedKey },
-      });
+
+    if (shouldSyncHiTouchDocument(kind, label)) {
+      await enqueueHiTouchVendorSync(user.id, [documentId], tx);
     }
-  } else {
-    await prisma.vendorDocument.create({
-      data: { vendorId: user.id, kind, label: kind === "PORTFOLIO" ? customLabel : label, storedKey },
-    });
-  }
+  });
 
   revalidateDocs(user.id);
   revalidatePath(`/network/${user.id}`);

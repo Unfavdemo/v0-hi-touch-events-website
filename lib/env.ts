@@ -58,6 +58,18 @@ export function checkCoreEnv(): EnvCheck[] {
       required: false,
       hint: "Bearer token for /api/cron/* routes.",
     },
+    {
+      key: "HITOUCH_CRM_URL",
+      ok: Boolean(process.env.HITOUCH_CRM_URL?.trim()),
+      required: false,
+      hint: "HiTouch CRM Apps Script endpoint URL.",
+    },
+    {
+      key: "HITOUCH_CRM_KEY",
+      ok: Boolean(process.env.HITOUCH_CRM_KEY?.trim()),
+      required: false,
+      hint: "HiTouch CRM shared key; server-side secret only.",
+    },
   ]
   return checks
 }

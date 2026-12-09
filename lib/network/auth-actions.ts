@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import {
   clearSessionCookie,
@@ -151,6 +152,7 @@ export async function registerFreelancer(formData: FormData): Promise<ActionStat
     return { error: "One or more selected skills are invalid." };
   }
 
+  const initialW9DocumentId = randomUUID();
   const user = await prisma.user.create({
     data: {
       email: input.email,
@@ -180,7 +182,15 @@ export async function registerFreelancer(formData: FormData): Promise<ActionStat
         create: { tier: input.tier, status: "INCOMPLETE" },
       },
       vendorDocuments: {
-        create: { kind: "W9", label: "Form W-9", storedKey: w9Url },
+        create: {
+          id: initialW9DocumentId,
+          kind: "W9",
+          label: "Form W-9",
+          storedKey: w9Url,
+        },
+      },
+      hitouchSyncJobs: {
+        create: { documentIds: [initialW9DocumentId] },
       },
     },
   });

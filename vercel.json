@@ -7,6 +7,14 @@
     {
       "path": "/api/cron/stale-vendor-alerts",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/sync-hitouch-vendors",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/poll-hitouch-crm",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

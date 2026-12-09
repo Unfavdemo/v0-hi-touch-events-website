@@ -142,44 +142,85 @@ enum PartnerEventOutreachAudience {
 }
 
 model User {
-  id           String     @id @default(uuid())
-  email        String     @unique
-  passwordHash String
-  role         Role
-  status       UserStatus @default(PENDING)
-  adminScope   AdminScope?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id                 String     @id @default(uuid())
+  email              String     @unique
+  passwordHash       String
+  role               Role
+  status             UserStatus @default(PENDING)
+  hitouchVendorId    String?    @unique
+  hitouchStatus      String?
+  hitouchPreferred   Boolean?
+  hitouchW9OnFile    Boolean?
+  hitouchCoiExpires  DateTime?
+  adminScope         AdminScope?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 
-  profile         Profile?
-  membership      Membership?
-  jobsPosted      JobOpportunity[] @relation("PostedJobs")
-  jobsAssigned    JobOpportunity[] @relation("AssignedJobs")
-  bids            BidProposal[]
-  jobInvites      JobInvite[]
-  reviewsWritten  Review[]         @relation("ReviewsWritten")
-  reviewsReceived Review[]         @relation("ReviewsReceived")
-  notifications   Notification[]
-  vendorDocuments VendorDocument[]
-  eventDelegations EventDelegation[] @relation("EventAdmin")
-  delegationsGiven EventDelegation[] @relation("DelegatedBy")
-  partnerRoster    PartnerVendor[]   @relation("PartnerRoster")
-  onPartnerRosters PartnerVendor[]   @relation("OnPartnerRosters")
-  savedVenues      SavedVenue[]
+  profile                     Profile?
+  membership                  Membership?
+  jobsPosted                  JobOpportunity[] @relation("PostedJobs")
+  jobsAssigned                JobOpportunity[] @relation("AssignedJobs")
+  bids                        BidProposal[]
+  jobInvites                  JobInvite[]
+  reviewsWritten              Review[]         @relation("ReviewsWritten")
+  reviewsReceived             Review[]         @relation("ReviewsReceived")
+  notifications               Notification[]
+  vendorDocuments             VendorDocument[]
+  eventDelegations            EventDelegation[] @relation("EventAdmin")
+  delegationsGiven            EventDelegation[] @relation("DelegatedBy")
+  partnerRoster               PartnerVendor[]   @relation("PartnerRoster")
+  onPartnerRosters            PartnerVendor[]   @relation("OnPartnerRosters")
+  savedVenues                 SavedVenue[]
   hiddenReviews        Review[]     @relation("ReviewsHidden")
   incidentsReported    Incident[]   @relation("IncidentsReported")
   incidentsReceived    Incident[]   @relation("IncidentsReceived")
   incidentsVoided      Incident[]   @relation("IncidentsVoided")
   adminActions         AdminAction[]
-  partnerOrgMembers PartnerMember[] @relation("PartnerOrgOwner")
-  partnerOrgSeat    PartnerMember?  @relation("PartnerOrgMember")
+  partnerOrgMembers           PartnerMember[] @relation("PartnerOrgOwner")
+  partnerOrgSeat              PartnerMember?  @relation("PartnerOrgMember")
   partnerDocumentRequirements PartnerDocumentRequirement[] @relation("PartnerDocRequirements")
-  jobMessages       JobMessage[]
-  vendorBlackouts   VendorBlackout[]
-  vendorCrewMembers VendorCrewMember[]
-  partnerEvents     PartnerEvent[]    @relation("PartnerEvents")
+  jobMessages                 JobMessage[]
+  vendorBlackouts             VendorBlackout[]
+  vendorCrewMembers           VendorCrewMember[]
+  partnerEvents               PartnerEvent[] @relation("PartnerEvents")
+  hitouchEngagements          HiTouchEngagement[]
+  hitouchSyncJobs             HiTouchVendorSyncJob[]
 
   @@index([role, status])
+}
+
+model HiTouchVendorSyncJob {
+  id          String    @id @default(uuid())
+  vendorId    String
+  vendor      User      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  documentIds String[]  @default([])
+  attempts    Int       @default(0)
+  availableAt DateTime  @default(now())
+  lockedAt    DateTime?
+  completedAt DateTime?
+  lastError   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([completedAt, availableAt])
+  @@index([vendorId, completedAt, createdAt])
+}
+
+model HiTouchEngagement {
+  id              String   @id @default(uuid())
+  vendorId        String
+  vendor          User     @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  hitouchVendorId String
+  eventDate       DateTime
+  client          String?
+  project         String?
+  service         String?
+  contractAmount  Decimal? @db.Decimal(12, 2)
+  paidInFull      Boolean  @default(false)
+  syncSourceKey   String   @unique
+  createdAt       DateTime @default(now())
+
+  @@index([vendorId, eventDate])
 }
 
 model Profile {

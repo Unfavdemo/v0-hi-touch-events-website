@@ -60,11 +60,19 @@ Add to `/etc/hosts` if needed:
 3. Run migrations against the network DB (CI or one-off):
 
 ```bash
+npm run db:network:generate
 npm run db:network:migrate
 npm run db:network:seed   # demo data only — avoid on a production client DB with real data
 ```
 
-4. Client walkthrough:
+4. For the HiTouch CRM sync, set these Vercel environment variables for the portal deployment:
+   - `HITOUCH_CRM_URL` — the Apps Script endpoint provided by HiTouch
+   - `HITOUCH_CRM_KEY` — the shared key, stored as a server-side secret only
+   - `CRON_SECRET` — required to authorize scheduled jobs
+
+   Vercel runs the vendor sync queue every 5 minutes and refreshes CRM data every 15 minutes. The sync queue remains pending until both CRM variables are configured. Do not use `NEXT_PUBLIC_` prefixes for these values.
+
+5. Client walkthrough:
    1. Open `https://portal.hitouchevents.com/login`
    2. Sign in as **admin** → applications, opportunities, matching, payouts, reviews
    3. Sign out → sign in as **vendor** → calendar, invites, jobs, documents, payments
