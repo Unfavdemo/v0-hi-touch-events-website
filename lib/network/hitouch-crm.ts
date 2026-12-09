@@ -309,15 +309,17 @@ export async function dispatchHiTouchVendorSync(limit = 2) {
   return { processed, failed };
 }
 
-function findUniqueEmailMatch(
-  vendors: Array<{
+function findUniqueEmailMatch<
+  T extends {
     id: string;
     email: string;
     hitouchVendorId: string | null;
     profile: { socialLinks: unknown } | null;
-  }>,
+  },
+>(
+  vendors: T[],
   email: string | undefined,
-) {
+): T | null {
   if (!email) return null;
   const normalized = email.toLowerCase();
   const matches = vendors.filter((vendor) => {
